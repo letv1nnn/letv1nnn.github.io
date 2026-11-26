@@ -12,12 +12,15 @@ export interface Post {
 }
 
 // Every post is a directory, src/posts/<slug>/, holding a README.md that is bundled
-// at build time; the directory name becomes the slug.
-const files = import.meta.glob('../posts/*/README.md', {
-    query: '?raw',
-    import: 'default',
-    eager: true,
-}) as Record<string, string>;
+// at build time; the directory name becomes the slug. Directories starting with `_`
+// are drafts: shown by the dev server, left out of production builds entirely.
+const files = (import.meta.env.DEV
+    ? import.meta.glob('../posts/*/README.md', { query: '?raw', import: 'default', eager: true })
+    : import.meta.glob(['../posts/*/README.md', '!../posts/_*/README.md'], {
+        query: '?raw',
+        import: 'default',
+        eager: true,
+    })) as Record<string, string>;
 
 // Images live next to their post's README.md and are linked relatively from the
 // markdown (`![](photo.jpg)`). Vite bundles them and gives each a URL.
@@ -32,7 +35,7 @@ const HEADING = /^\s*# (.+)\r?\n?/;
 const BODY_DATE = /^\s*\*(\d{1,2})\/(\d{1,2})\/(\d{4})\b/;
 
 const parsePost = (path: string, raw: string): Post => {
-    const slug = path.split('/').at(-2)!;
+    const slug = path.split('/').at(-2)!.replace(/^_/, '');
     const match = raw.match(FRONTMATTER);
     const meta = match ? (parse(match[1]) ?? {}) : {};
     let content = match ? raw.slice(match[0].length) : raw;
